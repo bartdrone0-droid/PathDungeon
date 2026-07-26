@@ -181,7 +181,46 @@ body{
 
 .dead-msg{font-size:15px; margin-bottom:20px; color:var(--text-main);}
 
+/* ---------- touch controls (mobile) ---------- */
+#touchControls{position:fixed; left:0; right:0; bottom:0; z-index:40; display:none; justify-content:space-between; align-items:flex-end; padding:14px 16px calc(16px + env(safe-area-inset-bottom)); pointer-events:none;}
+#touchControls.active{display:flex;}
+.tc-dpad{display:grid; grid-template-columns:50px 50px 50px; grid-template-rows:50px 50px 50px; gap:4px; pointer-events:auto;}
+.tc-dpad .tc-up{grid-column:2; grid-row:1;}
+.tc-dpad .tc-left{grid-column:1; grid-row:2;}
+.tc-dpad .tc-right{grid-column:3; grid-row:2;}
+.tc-dpad .tc-down{grid-column:2; grid-row:3;}
+.tc-actions{display:flex; flex-direction:column; gap:9px; align-items:flex-end; pointer-events:auto;}
+.tc-btn{
+  width:50px; height:50px; border-radius:14px; border:1.5px solid var(--panel-border);
+  background:rgba(21,23,35,.85); color:var(--text-main); font-family:var(--font-mono); font-weight:700; font-size:15px;
+  display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent; user-select:none;
+  box-shadow:0 6px 16px rgba(0,0,0,.4); backdrop-filter:blur(3px); touch-action:none;
+}
+.tc-btn:active{background:rgba(63,120,160,.55); transform:scale(0.94);}
+.tc-btn.tc-esc{border-color:var(--red); color:var(--red);}
+.tc-btn.tc-disabled{opacity:.3;}
+
 @media (max-width: 940px){ body{min-width:0;} }
+
+@media (max-width: 760px){
+  body{min-width:0; min-height:0;}
+  #app{flex-direction:column;}
+  #sidebar{
+    width:100%; min-width:0; max-height:none; flex-direction:row; flex-wrap:wrap;
+    align-items:center; padding:10px 12px; gap:6px 16px; border-right:none; border-bottom:2px solid var(--panel-border);
+    overflow:visible;
+  }
+  #sidebar .brand{margin-bottom:0;}
+  #sidebar .brand h1{font-size:14px;}
+  #sidebar .subline{margin-bottom:0; font-size:12px;}
+  #sidebar .stat-block{flex:1 1 110px; margin-bottom:0;}
+  #sidebar .gold-row{margin:0;}
+  #sidebar .char-btn{margin:0; padding:7px 10px; flex:0 0 auto;}
+  #sidebar .equip-card, #sidebar .divider, #sidebar .controls-foot{display:none;}
+  #sidebar .enemy-count, #sidebar .chest-hint{flex:0 0 auto; margin:0;}
+  #main{padding:10px 10px 132px;}
+  #statusBar{padding:10px 14px;}
+}
 </style>
 </head>
 <body>
@@ -252,6 +291,20 @@ body{
 <div id="modalRoot"><div class="backdrop" id="backdrop"></div><div class="modal" id="modalBody"></div></div>
 <div id="floatLayer"></div>
 <div id="flashOverlay"></div>
+<div id="touchControls">
+  <div class="tc-dpad">
+    <button class="tc-btn tc-up" data-key="up" aria-label="Move up">▲</button>
+    <button class="tc-btn tc-left" data-key="left" aria-label="Move left">◀</button>
+    <button class="tc-btn tc-right" data-key="right" aria-label="Move right">▶</button>
+    <button class="tc-btn tc-down" data-key="down" aria-label="Move down">▼</button>
+  </div>
+  <div class="tc-actions">
+    <button class="tc-btn" data-key="e" aria-label="Interact">E</button>
+    <button class="tc-btn" data-key="i" aria-label="Inventory">I</button>
+    <button class="tc-btn" data-key="c" aria-label="Crafting">C</button>
+    <button class="tc-btn tc-esc" data-key="esc" aria-label="Close panel">✕</button>
+  </div>
+</div>
 
 <script>
 /* ============================== constants ============================== */
@@ -448,7 +501,11 @@ function buildFloor(floorNum, playerLevel){
 function enemiesRemaining(dungeon){ return dungeon.enemies.filter(e=>e.alive).length; }
 
 /* ============================== persistence ============================== */
-const SAVE_KEY = 'pathDungeonSaveV2';
+/* V3: saves the full dungeon state (layout, enemies, chests, visited tiles, floor
+   number) alongside the player, so reloading the page resumes the exact run you
+   left instead of regenerating a brand-new floor 1. */
+const SAVE_KEY = 'pathDungeonSaveV3';
+
 function defaultPlayer(){
   const p = {
     level:1, xp:0, gold:80, points:{hp:0,atk:0,def:0,sta:0}, unspentPoints:0,
@@ -458,27 +515,55 @@ function defaultPlayer(){
   recalcStats(p); p.hp=p.maxHp; p.stamina=p.maxStamina;
   return p;
 }
-function loadPlayer(){
+
+function serializeDungeon(d){
+  return {
+    floorNum: d.floorNum,
+    tiles: [...d.tiles.entries()],
+    start: d.start,
+    exitPos: d.exitPos,
+    enemies: d.enemies,
+    chests: [...d.chests.entries()],
+    visited: [...d.visited],
+  };
+}
+function deserializeDungeon(sd){
+  return {
+    floorNum: sd.floorNum,
+    tiles: new Map(sd.tiles),
+    start: sd.start,
+    exitPos: sd.exitPos,
+    enemies: sd.enemies || [],
+    chests: new Map(sd.chests),
+    visited: new Set(sd.visited),
+  };
+}
+
+function loadGame(){
   try{
     const raw = localStorage.getItem(SAVE_KEY);
     if(!raw) return null;
     const data = JSON.parse(raw);
+    if(!data || !data.player || !data.dungeon) return null;
     const p = defaultPlayer();
-    Object.assign(p, data);
-    p.points = data.points || {hp:0,atk:0,def:0,sta:0};
+    Object.assign(p, data.player);
+    p.points = data.player.points || {hp:0,atk:0,def:0,sta:0};
     recalcStats(p);
-    return p;
+    const dungeon = deserializeDungeon(data.dungeon);
+    return { player:p, floorNum: data.floorNum || dungeon.floorNum || 1, dungeon };
   }catch(e){ return null; }
 }
-function savePlayer(p){
+
+function saveGame(){
   try{
-    localStorage.setItem(SAVE_KEY, JSON.stringify(p));
-  }catch(e){ /* ignore */ }
+    const data = { player: G.player, floorNum: G.floorNum, dungeon: serializeDungeon(G.dungeon) };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  }catch(e){ /* ignore — storage may be unavailable/full */ }
 }
 
 /* ============================== game state ============================== */
 const G = {
-  player: loadPlayer() || defaultPlayer(),
+  player: null,
   floorNum: 1,
   dungeon: null,
   mode: 'explore', // explore | combat | shop | inventory | crafting | character | dead
@@ -487,14 +572,25 @@ const G = {
   statusLine: 'Explore the darkness. You can only see what is nearby.',
   ui: { compareIndex:null, shopIndex:0, invIndex:0, craftIndex:0 },
 };
-G.dungeon = buildFloor(G.floorNum, G.player.level);
-G.player.pos = G.dungeon.start;
-if(G.player.floorsCleared===0 && G.player.inventory.length===0){
-  G.player.inventory.push(mkItem('potion','Health Potion','potion',{heal:35,price:0}));
+
+const loaded = loadGame();
+if(loaded){
+  G.player = loaded.player;
+  G.floorNum = loaded.floorNum;
+  G.dungeon = loaded.dungeon;
+  G.statusLine = 'Welcome back. Your run continues right where you left it.';
+} else {
+  G.player = defaultPlayer();
+  G.floorNum = 1;
+  G.dungeon = buildFloor(G.floorNum, G.player.level);
+  G.player.pos = G.dungeon.start;
+  if(G.player.floorsCleared===0 && G.player.inventory.length===0){
+    G.player.inventory.push(mkItem('potion','Health Potion','potion',{heal:35,price:0}));
+  }
+  saveGame();
 }
 
 function setStatus(s){ G.statusLine = s; }
-function saveGame(){ savePlayer(G.player); }
 
 /* ============================== movement / interact ============================== */
 function visibleCells(){
@@ -505,6 +601,21 @@ function visibleCells(){
   return out;
 }
 function updateVisited(){ const vis=visibleCells(); for(const k of vis){ if(G.dungeon.tiles.has(k)) G.dungeon.visited.add(k); } }
+
+/* Defensive check: if the player's position ever falls outside the current
+   dungeon's tile set (e.g. from a stale/corrupted save), nothing lights up
+   and the map renders completely blank even though the sidebar looks normal.
+   Run this every frame — it's a cheap Map lookup — and snap back to the
+   entrance if it ever happens, instead of leaving the player stuck staring
+   at a black canvas with no way to recover except reloading. */
+function ensurePlayerOnValidTile(){
+  const k = keyOf(G.player.pos[0], G.player.pos[1]);
+  if(!G.dungeon.tiles.has(k)){
+    G.player.pos = G.dungeon.start;
+    setStatus('Lost the thread of the path — repositioned you at the entrance.');
+    saveGame();
+  }
+}
 function enemyAt(x,y){ return G.dungeon.enemies.find(e=>e.alive && e.pos[0]===x && e.pos[1]===y) || null; }
 function chestAt(x,y){ const k=keyOf(x,y); return G.dungeon.chests.has(k) && G.dungeon.chests.get(k)===false; }
 
@@ -522,6 +633,7 @@ function tryMove(dx,dy){
     const rem = enemiesRemaining(G.dungeon);
     setStatus(rem>0 ? `Exit sealed. ${rem} enemies remain.` : 'The way down is open. Press E to descend.');
   } else setStatus('The path continues into the dark...');
+  saveGame();
 }
 
 function interact(){
@@ -596,10 +708,10 @@ function combatAttack(style){
     let reinforcement=null;
     if(Math.random()<ENEMY_REINFORCEMENT_CHANCE && G.dungeon.enemies.length<MAX_FLOOR_ENEMIES){
       const spot=findSpawnNear(e.pos);
-      if(spot){ reinforcement=spawnEnemy(G.player.level, spot, G.floorNum); G.dungeon.enemies.push(reinforcement); G.combatLog.push(`A ${reinforcement.name} slips in to take its place!`); }
+      if(spot){ reinforcement=spawnEnemy(G.player.level, spot, G.floorNum); G.dungeon.enemies.push(reinforcement); G.combatLog.push(`A ${reinforcement.name} stirs somewhere nearby...`); }
     }
     G.mode='explore'; G.combatEnemy=null;
-    setStatus(reinforcement ? `Victory! But a ${reinforcement.name} appears nearby...` : 'Victory. The path ahead is still hidden.');
+    setStatus(reinforcement ? `Victory! Something else is moving in the dark nearby...` : 'Victory. The path ahead is still hidden.');
     if(leveled.length) flashScreen(COLORS.gold,0.4);
     saveGame(); closeModal(); return;
   }
@@ -638,21 +750,27 @@ function combatFlee(){
     flashScreen(COLORS.cyan,0.2); saveGame(); closeModal(); return;
   }
   enemyStrikesPlayer();
-  G.combatLog.unshift(); // no-op keeps order
-  G.combatLog.splice(G.combatLog.length-1,0); // no-op
   G.combatLog.push(`Failed to break away!`);
   trimLog(); checkDeath();
   renderModal(); renderSidebar();
 }
 
+/* Reinforcements must land at least 2 tiles away from the player (Chebyshev
+   distance), never on top of or immediately adjacent to them. Previously the
+   search started at radius 0 around the just-killed enemy's tile — which sits
+   right next to the player — so a new enemy could appear and be fought again
+   in the same instant with no room to breathe. */
 function findSpawnNear(origin){
   const occupied = new Set(G.dungeon.enemies.filter(e=>e.alive).map(e=>keyOf(e.pos[0],e.pos[1])));
-  for(let radius=0;radius<4;radius++){
+  const MIN_PLAYER_DIST = 2;
+  for(let radius=0;radius<7;radius++){
     const candidates=[];
     for(let dx=-radius;dx<=radius;dx++) for(let dy=-radius;dy<=radius;dy++){
       if(Math.max(Math.abs(dx),Math.abs(dy))!==radius) continue;
       const pos=[origin[0]+dx, origin[1]+dy]; const k=keyOf(pos[0],pos[1]);
-      if((pos[0]===G.player.pos[0]&&pos[1]===G.player.pos[1]) || occupied.has(k) || G.dungeon.chests.has(k)) continue;
+      const distToPlayer = Math.max(Math.abs(pos[0]-G.player.pos[0]), Math.abs(pos[1]-G.player.pos[1]));
+      if(distToPlayer < MIN_PLAYER_DIST) continue;
+      if(occupied.has(k) || G.dungeon.chests.has(k)) continue;
       if(G.dungeon.tiles.get(k)==='path') candidates.push(pos);
     }
     if(candidates.length) return choice(candidates);
@@ -926,10 +1044,10 @@ function retryAfterDeath(){
 function renderCharacterModal(){
   const p=G.player;
   const rows = [
-    ['atk','Attack', `Total ATK: ${totalAtkFor(p).toFixed(1)} (dmg/hit ≈ ${calcDamage(totalAtkFor(p))})`, '+1.8 ATK per point'],
-    ['def','Defense', `Total DEF: ${totalDefFor(p)} (reduces incoming damage)`, '+3 DEF per point'],
-    ['hp','Vitality', `Max HP: ${p.maxHp}`, '+12 Max HP per point'],
-    ['sta','Endurance', `Max Stamina: ${p.maxStamina}`, '+6 Max Stamina per point'],
+    ['atk','Attack', `Total ATK: ${totalAtkFor(p).toFixed(1)} (dmg/hit ≈ ${calcDamage(totalAtkFor(p))})`, `+1.8 ATK per point · ${p.points.atk} points spent`],
+    ['def','Defense', `Total DEF: ${totalDefFor(p)} (reduces incoming damage)`, `+3 DEF per point · ${p.points.def} points spent`],
+    ['hp','Vitality', `Max HP: ${p.maxHp}`, `+12 Max HP per point · ${p.points.hp} points spent`],
+    ['sta','Endurance', `Max Stamina: ${p.maxStamina}`, `+6 Max Stamina per point · ${p.points.sta} points spent`],
   ];
   let rowsHtml='';
   for(const [stat,name,val,desc] of rows){
@@ -1182,14 +1300,18 @@ function resizeCanvasIfNeeded(){
 /* ============================== main loop ============================== */
 function frame(ts){
   const t = ts/1000;
+  ensurePlayerOnValidTile();
   updateVisited();
   drawMap(t);
   renderSidebar();
+  updateTouchControlsState();
   requestAnimationFrame(frame);
 }
 resizeCanvas();
 requestAnimationFrame(frame);
 renderSidebar();
+window.addEventListener('load', resizeCanvas);
+setTimeout(resizeCanvas, 300);
 
 /* ============================== input ============================== */
 const KEY_MAP = {
@@ -1242,6 +1364,35 @@ function handleKey(key){
   else if(key==='i'){ G.mode='inventory'; G.ui.invIndex=0; openModal(); }
   else if(key==='c'){ G.mode='crafting'; G.ui.craftIndex=0; openModal(); }
 }
+
+/* ============================== mobile / touch controls ============================== */
+function isMobileDevice(){
+  const touchCapable = ('ontouchstart' in window) || (navigator.maxTouchPoints && navigator.maxTouchPoints>0);
+  const narrowOrCoarse = window.matchMedia('(max-width: 760px)').matches || window.matchMedia('(pointer: coarse)').matches;
+  return touchCapable && narrowOrCoarse;
+}
+const touchControlsEl = document.getElementById('touchControls');
+function updateTouchControlsVisibility(){
+  touchControlsEl.classList.toggle('active', isMobileDevice());
+}
+function updateTouchControlsState(){
+  const moveDisabled = G.mode!=='explore';
+  touchControlsEl.querySelectorAll('.tc-dpad .tc-btn').forEach(b=>b.classList.toggle('tc-disabled', moveDisabled));
+}
+window.addEventListener('resize', updateTouchControlsVisibility);
+window.addEventListener('orientationchange', updateTouchControlsVisibility);
+updateTouchControlsVisibility();
+
+touchControlsEl.querySelectorAll('.tc-btn').forEach(btn=>{
+  const key = btn.dataset.key;
+  let firedByTouch = false;
+  btn.addEventListener('touchstart', (ev)=>{ ev.preventDefault(); firedByTouch=true; handleKey(key); }, {passive:false});
+  btn.addEventListener('click', (ev)=>{
+    // avoid double-firing on devices that send both touchstart and a synthetic click
+    if(firedByTouch){ firedByTouch=false; return; }
+    handleKey(key);
+  });
+});
 </script>
 </body>
 </html>
