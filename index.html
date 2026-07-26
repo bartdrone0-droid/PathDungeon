@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Path Dungeon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg-top:#0d0f18; --bg-bottom:#171325;
+  --panel-bg:#151723; --panel-bg-light:#1c1f2e; --panel-bg-lighter:#242840;
+  --panel-border:#3f78a0; --modal-border:#62ace4;
+  --text-main:#e8eaf4; --text-dim:#868ba3; --text-faint:#52566a;
+  --cyan:#5ed6e0; --gold:#e8b854; --red:#de525a; --green:#68d284; --purple:#b27ae0; --blue:#62a0f5;
+  --font-display:'Cinzel', serif; --font-body:'Inter', sans-serif; --font-mono:'JetBrains Mono', monospace;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;margin:0;padding:0;background:var(--bg-bottom);overflow:hidden;}
+body{
+  font-family:var(--font-body); color:var(--text-main);
+  background:radial-gradient(ellipse at 50% 0%, var(--bg-top) 0%, var(--bg-bottom) 70%);
+  min-width:920px; min-height:640px;
+  display:flex; align-items:stretch; justify-content:stretch;
+}
+#app{display:flex; width:100vw; height:100vh; padding:0;}
+
+/* ---------- sidebar ---------- */
+#sidebar{
+  width:300px; min-width:300px; background:linear-gradient(180deg,var(--panel-bg),#101220);
+  border-right:2px solid var(--panel-border); padding:20px 20px 14px;
+  display:flex; flex-direction:column; overflow-y:auto;
+}
+#sidebar::-webkit-scrollbar{width:6px;}
+#sidebar::-webkit-scrollbar-thumb{background:var(--panel-border); border-radius:4px;}
+.brand{display:flex; align-items:center; gap:10px; margin-bottom:14px;}
+.brand svg{flex-shrink:0;}
+.brand h1{font-family:var(--font-display); font-weight:900; font-size:19px; letter-spacing:1.5px; color:var(--gold); margin:0; text-shadow:0 0 12px rgba(232,184,84,.45);}
+.subline{color:var(--text-main); font-size:14px; margin-bottom:16px; font-weight:600;}
+.subline .sep{color:var(--text-faint); margin:0 6px;}
+
+.stat-block{margin-bottom:10px;}
+.stat-label{display:flex; justify-content:space-between; font-size:12px; color:var(--text-dim); margin-bottom:5px; font-family:var(--font-mono);}
+.bar{position:relative; height:15px; border-radius:7px; background:#26293a; border:1px solid #4a4f68; overflow:hidden;}
+.bar-fill{position:absolute; top:0; left:0; height:100%; border-radius:7px 0 0 7px; transition:width .35s cubic-bezier(.2,.8,.2,1); box-shadow:inset 0 6px 8px rgba(255,255,255,.18);}
+.bar.hp .bar-fill{background:linear-gradient(180deg,#ef7a80,var(--red));}
+.bar.sta .bar-fill{background:linear-gradient(180deg,#8ee9f0,var(--cyan));}
+.bar.xp .bar-fill{background:linear-gradient(180deg,#cfa2ef,var(--purple));}
+
+.gold-row{display:flex; align-items:center; gap:8px; margin:12px 0 14px;}
+.gold-dot{width:15px;height:15px;border-radius:50%;background:radial-gradient(circle at 35% 30%, #fff6d0, var(--gold) 60%, #a8791f); box-shadow:0 0 8px rgba(232,184,84,.6);}
+.gold-row span{font-family:var(--font-mono); font-weight:700; color:var(--gold);}
+
+.divider{height:1px; background:linear-gradient(90deg,transparent,#3f78a066,transparent); margin:12px 0;}
+
+.equip-card{background:var(--panel-bg-light); border:1px solid #2c3048; border-radius:10px; padding:10px 12px; margin-bottom:8px;}
+.equip-card .eq-title{font-size:10px; letter-spacing:1px; color:var(--text-faint); font-weight:700; margin-bottom:3px;}
+.equip-card .eq-name{font-weight:600; font-size:14px; margin-bottom:4px;}
+.equip-card .eq-stats{display:flex; gap:12px; font-family:var(--font-mono); font-size:12px;}
+.equip-card .eq-stats span b{font-weight:700;}
+
+.char-btn{
+  margin-top:6px; margin-bottom:12px; position:relative; cursor:pointer; user-select:none;
+  background:var(--panel-bg-light); border:1px solid var(--panel-border); border-radius:10px;
+  padding:10px 12px; display:flex; align-items:center; justify-content:space-between;
+  transition:background .15s, transform .1s;
+}
+.char-btn:hover{background:var(--panel-bg-lighter); transform:translateY(-1px);}
+.char-btn.has-points{animation:pulseGold 1.6s ease-in-out infinite;}
+.char-btn .cb-label{font-weight:600; font-size:14px; color:var(--text-main);}
+.char-btn .cb-badge{background:var(--gold); color:#241a05; font-family:var(--font-mono); font-weight:800; font-size:12px; padding:2px 8px; border-radius:10px; box-shadow:0 0 10px rgba(232,184,84,.7);}
+@keyframes pulseGold{0%,100%{box-shadow:0 0 0px rgba(232,184,84,0);border-color:var(--panel-border);}50%{box-shadow:0 0 16px rgba(232,184,84,.55);border-color:var(--gold);}}
+
+.enemy-count{font-weight:600; font-size:14px; margin-bottom:6px;}
+.chest-hint{font-size:12px; color:var(--purple);}
+
+.controls-foot{margin-top:auto; padding-top:12px; border-top:1px solid #2c3048;}
+.controls-foot div{font-size:11.5px; color:var(--text-faint); margin-bottom:4px; font-family:var(--font-mono);}
+
+/* ---------- main / map ---------- */
+#main{flex:1; display:flex; flex-direction:column; padding:18px 22px; min-width:0;}
+#mapPanel{
+  flex:1; position:relative; border-radius:16px; border:2px solid var(--panel-border);
+  background:radial-gradient(ellipse at 50% 30%, #171a28, #0e0f18 75%);
+  box-shadow:0 14px 34px rgba(0,0,0,.55), inset 0 0 60px rgba(0,0,0,.4);
+  overflow:hidden; display:flex; flex-direction:column;
+}
+.corner-tick{position:absolute; width:16px; height:16px; border-color:var(--cyan); pointer-events:none; opacity:.85;}
+.corner-tick.tl{top:8px;left:8px;border-top:3px solid;border-left:3px solid;}
+.corner-tick.tr{top:8px;right:8px;border-top:3px solid;border-right:3px solid;}
+.corner-tick.bl{bottom:8px;left:8px;border-bottom:3px solid;border-left:3px solid;}
+.corner-tick.br{bottom:8px;right:8px;border-bottom:3px solid;border-right:3px solid;}
+.map-header{display:flex; justify-content:space-between; align-items:baseline; padding:12px 20px 0;}
+.floor-label{font-family:var(--font-display); font-weight:700; letter-spacing:2px; color:var(--cyan); font-size:16px; text-shadow:0 0 10px rgba(94,214,224,.5);}
+.vision-hint{font-size:11px; color:var(--text-faint); font-family:var(--font-mono);}
+#mapCanvas{flex:1; width:100%; display:block;}
+
+#statusBar{
+  margin-top:16px; background:var(--panel-bg-light); border:1px solid #33405c; border-radius:12px;
+  padding:14px 20px; display:flex; align-items:center; gap:14px; min-height:24px;
+  box-shadow:0 8px 18px rgba(0,0,0,.35);
+}
+#statusBar .chevron{color:var(--gold); font-size:18px; font-weight:700;}
+#statusBar span.msg{font-size:14.5px; color:var(--text-main);}
+
+/* ---------- modals ---------- */
+#modalRoot{position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:50;}
+#modalRoot.open{display:flex;}
+.backdrop{position:absolute; inset:0; background:rgba(6,6,10,.68); backdrop-filter:blur(2px);}
+.modal{
+  position:relative; background:var(--panel-bg); border:2px solid var(--modal-border); border-radius:18px;
+  width:min(640px, 92vw); max-height:86vh; overflow-y:auto; padding:22px 24px 20px;
+  box-shadow:0 24px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(98,172,214,.15);
+  animation:modalIn .18s ease-out;
+}
+.modal::-webkit-scrollbar{width:7px;}
+.modal::-webkit-scrollbar-thumb{background:#3a4460;border-radius:4px;}
+@keyframes modalIn{from{opacity:0; transform:translateY(8px) scale(.98);} to{opacity:1; transform:none;}}
+.modal h2{font-family:var(--font-display); font-size:20px; letter-spacing:1.5px; margin:0 0 14px; padding-bottom:12px; border-bottom:1px solid rgba(255,255,255,.08);}
+.modal .hint{font-size:12px; color:var(--text-faint); margin-top:16px; font-family:var(--font-mono);}
+
+.row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:10px; background:var(--panel-bg-light); border:1px solid transparent; margin-bottom:8px; transition:border-color .15s;}
+.row:hover{border-color:var(--panel-border);}
+.row .r-left{display:flex; align-items:center; gap:10px; flex:1; min-width:0;}
+.row .dot{width:11px;height:11px;border-radius:50%; flex-shrink:0;}
+.row .r-name{font-weight:600; font-size:14.5px;}
+.row .r-detail{font-size:12px; color:var(--text-dim); font-family:var(--font-mono);}
+.row .r-actions{display:flex; gap:8px; flex-shrink:0;}
+
+.btn{
+  border:none; border-radius:8px; padding:8px 14px; font-family:var(--font-body); font-weight:700;
+  font-size:12.5px; cursor:pointer; color:#191a22; transition:filter .12s, transform .08s;
+}
+.btn:hover{filter:brightness(1.12); transform:translateY(-1px);}
+.btn:active{transform:translateY(0);}
+.btn:disabled{background:#4a4d5c !important; color:#7d8195 !important; cursor:not-allowed; filter:none; transform:none;}
+.btn.gold{background:var(--gold);} .btn.green{background:var(--green);}
+.btn.cyan{background:var(--cyan);} .btn.purple{background:var(--purple);}
+.btn.gray{background:#9aa4b8;} .btn.red-outline{background:transparent; border:1.5px solid var(--red); color:var(--red);}
+.btn.small{padding:6px 10px; font-size:11.5px;}
+
+.gold-line{color:var(--gold); font-family:var(--font-mono); font-weight:700; margin-bottom:14px;}
+
+/* compare panel */
+.compare-wrap{margin:-2px 0 12px; padding:12px; border-radius:10px; background:#10121c; border:1px dashed #3a4460;}
+.compare-cols{display:flex; gap:14px;}
+.compare-col{flex:1; background:var(--panel-bg-light); border-radius:10px; padding:10px 12px;}
+.compare-col h4{margin:0 0 8px; font-size:12px; letter-spacing:.5px; color:var(--text-faint); font-weight:700;}
+.compare-col .cname{font-weight:700; margin-bottom:8px;}
+.compare-stat{display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:12.5px; padding:3px 0;}
+.compare-stat.better{color:var(--green);} .compare-stat.worse{color:var(--red);}
+
+/* materials pills */
+.mat-wrap{display:flex; flex-wrap:wrap; gap:8px; margin-top:6px;}
+.mat-pill{background:var(--panel-bg-light); border:1px solid #3a4460; border-radius:14px; padding:5px 11px; font-size:12px; font-family:var(--font-mono);}
+
+/* character modal */
+.stat-row{display:flex; align-items:center; justify-content:space-between; background:var(--panel-bg-light); border:1px solid #2c3048; border-radius:10px; padding:12px 14px; margin-bottom:10px;}
+.stat-row .sr-left{display:flex; flex-direction:column; gap:2px;}
+.stat-row .sr-name{font-weight:700; font-size:14.5px;}
+.stat-row .sr-desc{font-size:11.5px; color:var(--text-faint);}
+.stat-row .sr-val{font-family:var(--font-mono); font-weight:700; font-size:18px; margin-right:16px;}
+.points-banner{display:flex; justify-content:space-between; align-items:center; background:linear-gradient(90deg, rgba(232,184,84,.14), transparent); border:1px solid rgba(232,184,84,.4); border-radius:10px; padding:10px 14px; margin-bottom:14px;}
+.points-banner b{color:var(--gold); font-family:var(--font-mono); font-size:16px;}
+
+/* combat modal */
+.combat-hpwrap{margin-bottom:12px;}
+.combat-name{font-weight:700; font-size:16px; margin-bottom:8px;}
+.combat-log{background:#0d0e16; border:1px solid #3a2a2c; border-radius:10px; padding:10px 12px; height:120px; overflow-y:auto; margin-bottom:12px; font-size:13px; display:flex; flex-direction:column-reverse;}
+.combat-log::-webkit-scrollbar{width:6px;} .combat-log::-webkit-scrollbar-thumb{background:#4a2f32;border-radius:3px;}
+.combat-log div{padding:2px 0; color:var(--text-main);}
+.combat-btn-row{display:flex; gap:10px; margin-bottom:10px;}
+.combat-btn-row .btn{flex:1;}
+
+/* floating combat numbers */
+#floatLayer{position:fixed; inset:0; pointer-events:none; z-index:60;}
+.float-text{position:fixed; font-family:var(--font-mono); font-weight:800; font-size:22px; transform:translate(-50%,0); animation:floatUp .9s ease-out forwards; text-shadow:0 2px 6px rgba(0,0,0,.6);}
+@keyframes floatUp{from{opacity:1; transform:translate(-50%,0);} to{opacity:0; transform:translate(-50%,-42px);}}
+
+#flashOverlay{position:fixed; inset:0; pointer-events:none; z-index:55; opacity:0;}
+
+.dead-msg{font-size:15px; margin-bottom:20px; color:var(--text-main);}
+
+@media (max-width: 940px){ body{min-width:0;} }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="sidebar">
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 26 26"><g stroke="#e8b854" stroke-width="2.4" stroke-linecap="round"><line x1="4" y1="4" x2="18" y2="18"/><line x1="4" y1="18" x2="18" y2="4"/></g><circle cx="4" cy="4" r="2" fill="#f6dca0"/><circle cx="18" cy="18" r="2" fill="#f6dca0"/></svg>
+      <h1>PATH DUNGEON</h1>
+    </div>
+    <div class="subline"><span id="floorNum">Floor 1</span><span class="sep">•</span><span id="levelNum">Level 1</span></div>
+
+    <div class="stat-block">
+      <div class="stat-label"><span>HP</span><span id="hpText">0/0</span></div>
+      <div class="bar hp"><div class="bar-fill" id="hpFill"></div></div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-label"><span>Stamina</span><span id="staText">0/0</span></div>
+      <div class="bar sta"><div class="bar-fill" id="staFill"></div></div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-label"><span>XP</span><span id="xpText">0/0</span></div>
+      <div class="bar xp"><div class="bar-fill" id="xpFill"></div></div>
+    </div>
+
+    <div class="gold-row"><div class="gold-dot"></div><span id="goldText">0 Gold</span></div>
+
+    <div class="char-btn" id="charBtn">
+      <span class="cb-label">⚔ Character</span>
+      <span class="cb-badge" id="charBadge" style="display:none;"></span>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="equip-card">
+      <div class="eq-title">WEAPON</div>
+      <div class="eq-name" id="wepName">Fists</div>
+      <div class="eq-stats"><span>ATK <b id="wepAtk" style="color:var(--cyan)">0</b></span><span>Dmg/hit ≈ <b id="wepDmg" style="color:var(--gold)">0</b></span></div>
+    </div>
+    <div class="equip-card">
+      <div class="eq-title">ARMOR</div>
+      <div class="eq-name" id="armName">None</div>
+      <div class="eq-stats"><span>DEF <b id="armDef" style="color:var(--green)">0</b></span><span>Max HP <b id="armHp" style="color:var(--red)">0</b></span></div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="enemy-count" id="enemyCount">Enemies left: 0</div>
+    <div class="chest-hint" id="chestHint"></div>
+
+    <div class="controls-foot">
+      <div>WASD / Arrows — Move</div>
+      <div>E — Interact</div>
+      <div>I — Inventory</div>
+      <div>C — Crafting</div>
+      <div>Esc — Close panel</div>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="mapPanel">
+      <div class="corner-tick tl"></div><div class="corner-tick tr"></div><div class="corner-tick bl"></div><div class="corner-tick br"></div>
+      <div class="map-header"><span class="floor-label" id="floorLabel">FLOOR 1</span><span class="vision-hint">Only tiles within 1 step are lit</span></div>
+      <canvas id="mapCanvas"></canvas>
+    </div>
+    <div id="statusBar"><span class="chevron">»</span><span class="msg" id="statusMsg">Explore the darkness. You can only see what is nearby.</span></div>
+  </div>
+</div>
+
+<div id="modalRoot"><div class="backdrop" id="backdrop"></div><div class="modal" id="modalBody"></div></div>
+<div id="floatLayer"></div>
+<div id="flashOverlay"></div>
+
+<script>
+/* ============================== constants ============================== */
+const DAMAGE_MULTIPLIER = 0.542234;
+const VISION = 1;
+const ATTACK_STAMINA_COST = {1:10,2:25,3:20};
+const PASSIVE_STAMINA_REGEN = 6;
+const GUARD_STAMINA_REGEN = 30;
+const GUARD_DAMAGE_REDUCTION = 0.5;
+const FLEE_STAMINA_COST = 15;
+const FLEE_SUCCESS_CHANCE = 0.65;
+const ENEMY_REINFORCEMENT_CHANCE = 0.69;
+const MAX_FLOOR_ENEMIES = 40;
+const STAT_POINTS_PER_LEVEL = 3;
+const MAP_W = 33, MAP_H = 27;
+const TILE = 42;
+
+const COLORS = {
+  cyan:'#5ed6e0', gold:'#e8b854', red:'#de525a', green:'#68d284', purple:'#b27ae0', blue:'#62a0f5',
+  textMain:'#e8eaf4', textDim:'#868ba3', textFaint:'#52566a',
+  playerColor:'#6ec4ff', enemyColor:'#e24e56',
+};
+
+const ENEMY_NAMES = ['Goblin','Bandit','Wolf','Skeleton','Slime','Rat','Spider','Orc','Cultist','Wraith'];
+const ENEMY_DROPS = {
+  Goblin:['goblin_ear','Goblin Ear',0.45], Bandit:['bandit_mask','Bandit Mask',0.40], Wolf:['wolf_pelt','Wolf Pelt',0.45],
+  Skeleton:['bone_fragment','Bone Fragment',0.50], Slime:['slime_residue','Slime Residue',0.55], Rat:['rat_tail','Rat Tail',0.50],
+  Spider:['spider_eye','Spider Eye',0.40], Orc:['orc_tusk','Orc Tusk',0.35], Cultist:['cultist_charm','Cultist Charm',0.30],
+  Wraith:['wraith_essence','Wraith Essence',0.25],
+};
+const MATERIAL_NAMES = {}; Object.values(ENEMY_DROPS).forEach(([id,name])=>MATERIAL_NAMES[id]=name);
+const ENEMY_BADGE_COLOR = {
+  Goblin:COLORS.green, Bandit:COLORS.gold, Wolf:COLORS.textDim, Skeleton:COLORS.textMain, Slime:COLORS.cyan,
+  Rat:'#aa8258', Spider:COLORS.purple, Orc:COLORS.red, Cultist:'#963cbe', Wraith:'#78c8dc',
+};
+
+function mkItem(id,name,kind,extra){ return Object.assign({id,name,kind,heal:0,atkBonus:0,defBonus:0,hpBonus:0,price:0}, extra||{}); }
+
+const SHOP_CATALOG = [
+  mkItem('potion','Health Potion','potion',{heal:35, price:45}),
+  mkItem('gpotion','Greater Potion','potion',{heal:70, price:110}),
+  mkItem('iron_sword','Iron Sword','weapon',{atkBonus:3, price:180}),
+  mkItem('steel_sword','Steel Sword','weapon',{atkBonus:6, price:420}),
+  mkItem('leather','Leather Armor','armor',{defBonus:4, hpBonus:8, price:140}),
+  mkItem('chain','Chain Mail','armor',{defBonus:9, hpBonus:15, price:350}),
+  mkItem('plate','Steel Plate','armor',{defBonus:16, hpBonus:25, price:650}),
+];
+
+function mkRecipe(id,name,requires,result,goldCost){ return {id,name,requires,result,goldCost:goldCost||0}; }
+const RECIPES = [
+  mkRecipe('greater_brew','Greater Brew',{slime_residue:3,rat_tail:1}, mkItem('greater_brew','Greater Brew','potion',{heal:60}), 10),
+  mkRecipe('silk_dagger','Spider Silk Dagger',{spider_eye:3,rat_tail:2}, mkItem('silk_dagger','Spider Silk Dagger','weapon',{atkBonus:4}), 20),
+  mkRecipe('pelt_cloak','Wolf Pelt Cloak',{wolf_pelt:4,goblin_ear:2}, mkItem('pelt_cloak','Wolf Pelt Cloak','armor',{defBonus:5,hpBonus:6}), 15),
+  mkRecipe('bone_armor','Bone Plate Armor',{bone_fragment:6}, mkItem('bone_armor','Bone Plate Armor','armor',{defBonus:8,hpBonus:8}), 30),
+  mkRecipe('orc_cleaver','Orc Cleaver',{orc_tusk:3,bandit_mask:2}, mkItem('orc_cleaver','Orc Cleaver','weapon',{atkBonus:7.5}), 60),
+  mkRecipe('wraith_blade','Wraith-Touched Blade',{wraith_essence:2,cultist_charm:2}, mkItem('wraith_blade','Wraith-Touched Blade','weapon',{atkBonus:10.5}), 120),
+  mkRecipe('wraithguard','Wraithguard Plate',{wraith_essence:2,bone_fragment:4}, mkItem('wraithguard','Wraithguard Plate','armor',{defBonus:14,hpBonus:16}), 100),
+];
+const CHEST_ARMOR = [
+  mkItem('explorer_vest',"Explorer's Vest",'armor',{defBonus:3,hpBonus:4}),
+  mkItem('guardian_plate','Guardian Plate','armor',{defBonus:10,hpBonus:14}),
+];
+
+/* ============================== helpers ============================== */
+function randInt(min,max){ return min+Math.floor(Math.random()*(max-min+1)); }
+function choice(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function clamp01(x){ return Math.max(0,Math.min(1,x)); }
+function sampleK(arr,k){ const c=arr.slice(); const out=[]; k=Math.min(k,c.length); for(let i=0;i<k;i++){ const idx=Math.floor(Math.random()*c.length); out.push(c[idx]); c.splice(idx,1);} return out; }
+function hexToRgb(hex){ const h=hex.replace('#',''); return [parseInt(h.substring(0,2),16), parseInt(h.substring(2,4),16), parseInt(h.substring(4,6),16)]; }
+function rgbToHex(r,g,b){ const c=v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0'); return '#'+c(r)+c(g)+c(b); }
+function lighten(hex,amt){ const[r,g,b]=hexToRgb(hex); return rgbToHex(r+amt,g+amt,b+amt); }
+function darken(hex,amt){ const[r,g,b]=hexToRgb(hex); return rgbToHex(r-amt,g-amt,b-amt); }
+function lerpColor(a,b,t){ t=clamp01(t); const[ar,ag,ab]=hexToRgb(a); const[br,bg,bb]=hexToRgb(b); return rgbToHex(ar+(br-ar)*t, ag+(bg-ag)*t, ab+(bb-ab)*t); }
+function keyOf(x,y){ return x+','+y; }
+
+/* ============================== stat math ============================== */
+function xpToNext(level){ return level*30; }
+function maxHpFor(p){ return 20 + p.level*8 + p.points.hp*12 + (p.armor?p.armor.hpBonus:0); }
+function maxStaminaFor(p){ return 30 + p.level*3 + p.points.sta*6; }
+function totalAtkFor(p){ return 3 + p.level*0.6 + p.points.atk*1.8 + (p.weapon?p.weapon.atkBonus:0); }
+function totalDefFor(p){ return p.points.def*3 + (p.armor?p.armor.defBonus:0); }
+function calcDamage(atk){ return Math.max(1, Math.ceil(atk*(1-DAMAGE_MULTIPLIER))); }
+function applyDefense(raw,def){ return Math.max(1, Math.round(raw*(100/(100+def)))); }
+function enemyBaseAtk(level){ return 3 + level*0.6; }
+
+function recalcStats(p){
+  const oldMaxHp = p.maxHp || 0, oldMaxSta = p.maxStamina || 0;
+  p.maxHp = maxHpFor(p);
+  p.maxStamina = maxStaminaFor(p);
+  if(p.hp===undefined || p.hp===null) p.hp=p.maxHp; else p.hp=Math.min(p.hp,p.maxHp);
+  if(p.stamina===undefined || p.stamina===null) p.stamina=p.maxStamina; else p.stamina=Math.min(p.stamina,p.maxStamina);
+  return {hpDelta:p.maxHp-oldMaxHp, staDelta:p.maxStamina-oldMaxSta};
+}
+
+function applyLevelUp(p){
+  const messages=[];
+  while(p.xp >= xpToNext(p.level)){
+    p.xp -= xpToNext(p.level);
+    p.level += 1;
+    p.unspentPoints += STAT_POINTS_PER_LEVEL;
+    recalcStats(p);
+    p.hp = p.maxHp; p.stamina = p.maxStamina;
+    messages.push(`Level up! You are now level ${p.level}! (+${STAT_POINTS_PER_LEVEL} stat points)`);
+  }
+  return messages;
+}
+
+/* ============================== dungeon generation ============================== */
+function generatePath(floorNum){
+  const length = 20 + floorNum*4 + randInt(0,5);
+  const path = [[0,0]];
+  const inPath = new Set([keyOf(0,0)]);
+  let x=0,y=0;
+  let lastDir = choice([[1,0],[-1,0],[0,1]]);
+  for(let i=0;i<length-1;i++){
+    const options=[];
+    for(const [dx,dy] of [[0,1],[1,0],[-1,0],[0,-1]]){
+      const nx=x+dx, ny=y+dy;
+      if(!inPath.has(keyOf(nx,ny))) options.push([nx,ny,dx,dy]);
+    }
+    if(options.length===0) break;
+    const weighted=[];
+    for(const opt of options){
+      const [nx,ny,dx,dy]=opt;
+      const weight = 1 + ((dx===lastDir[0]&&dy===lastDir[1])?3:0) + (dy===1?2:0);
+      for(let w=0;w<weight;w++) weighted.push(opt);
+    }
+    const pick=choice(weighted);
+    x=pick[0]; y=pick[1]; lastDir=[pick[2],pick[3]];
+    path.push([x,y]); inPath.add(keyOf(x,y));
+  }
+  return path;
+}
+
+function spawnEnemy(level,pos,floor){
+  const enemyLevel = Math.max(1, level + randInt(-1,1) + Math.floor(floor/3));
+  const maxHp = enemyLevel*12 + 15 + floor*2;
+  return {name:choice(ENEMY_NAMES), level:enemyLevel, hp:maxHp, maxHp, atk: enemyBaseAtk(enemyLevel)+floor*0.1, pos, alive:true};
+}
+
+function buildFloor(floorNum, playerLevel){
+  const path = generatePath(floorNum);
+  const start = path[0], exitPos = path[path.length-1];
+  const tiles = new Map();
+  for(const [x,y] of path) tiles.set(keyOf(x,y),'path');
+  tiles.set(keyOf(start[0],start[1]),'shop');
+  tiles.set(keyOf(exitPos[0],exitPos[1]),'exit');
+
+  for(let i=2;i<path.length-2;i++){
+    if(Math.random()>0.55) continue;
+    const [x,y]=path[i];
+    let step=[path[i+1][0]-x, path[i+1][1]-y];
+    if(step[0]===0 && step[1]===0) step=[x-path[i-1][0], y-path[i-1][1]];
+    let perp;
+    if(step[0]!==0) perp=[[x,y-1],[x,y+1]]; else perp=[[x-1,y],[x+1,y]];
+    for(const [px,py] of perp){ const k=keyOf(px,py); if(!tiles.has(k)) tiles.set(k,'path'); }
+  }
+
+  const roomCells = new Set();
+  const candidates=[]; for(let i=4;i<Math.max(5,path.length-4);i++) candidates.push(i);
+  const numRooms = Math.min(candidates.length, 1+Math.floor(floorNum/2));
+  const roomCenters = candidates.length ? sampleK(candidates,numRooms) : [];
+  for(const idx of roomCenters){
+    const [cx,cy]=path[idx];
+    for(let ddx=-1;ddx<=1;ddx++) for(let ddy=-1;ddy<=1;ddy++){
+      const k=keyOf(cx+ddx,cy+ddy);
+      if(!tiles.has(k)){ tiles.set(k,'path'); roomCells.add(k); }
+    }
+  }
+
+  const xs=path.map(p=>p[0]), ys=path.map(p=>p[1]);
+  const minX=Math.min(...xs), maxX=Math.max(...xs), minY=Math.min(...ys), maxY=Math.max(...ys);
+  const offX = Math.floor(MAP_W/2) - Math.floor((minX+maxX)/2);
+  const offY = Math.max(1, Math.floor(MAP_H/2) - Math.floor((minY+maxY)/2));
+  const shift=([cx,cy])=>[cx+offX, cy+offY];
+
+  const shiftedTiles = new Map();
+  for(const [k,v] of tiles){ const [sx,sy]=k.split(',').map(Number); const [nx,ny]=shift([sx,sy]); shiftedTiles.set(keyOf(nx,ny), v); }
+  const shiftedStart = shift(start), shiftedExit = shift(exitPos);
+  const shiftedPath = path.filter(([px,py])=>!(px===start[0]&&py===start[1]) && !(px===exitPos[0]&&py===exitPos[1])).map(shift);
+
+  const enemyCount = Math.min(shiftedPath.length, 2+floorNum+randInt(1,3));
+  const enemySpots = shiftedPath.length ? sampleK(shiftedPath, Math.min(enemyCount, shiftedPath.length)) : [];
+  const enemies = enemySpots.map(pos=>spawnEnemy(playerLevel,pos,floorNum));
+
+  const shiftedRoomCells = [...roomCells].map(k=>{ const [sx,sy]=k.split(',').map(Number); return shift([sx,sy]); });
+  const numChests = Math.min(shiftedRoomCells.length, randInt(1,2) + (floorNum>=4?1:0));
+  const chestSpots = shiftedRoomCells.length ? sampleK(shiftedRoomCells, numChests) : [];
+  const chests = new Map(); for(const [cx,cy] of chestSpots) chests.set(keyOf(cx,cy), false);
+
+  return { floorNum, tiles:shiftedTiles, start:shiftedStart, exitPos:shiftedExit, enemies, chests, visited:new Set() };
+}
+
+function enemiesRemaining(dungeon){ return dungeon.enemies.filter(e=>e.alive).length; }
+
+/* ============================== persistence ============================== */
+const SAVE_KEY = 'pathDungeonSaveV2';
+function defaultPlayer(){
+  const p = {
+    level:1, xp:0, gold:80, points:{hp:0,atk:0,def:0,sta:0}, unspentPoints:0,
+    hp:0, maxHp:0, stamina:0, maxStamina:0,
+    weapon:null, armor:null, inventory:[], materials:{}, floorsCleared:0, pos:[0,0],
+  };
+  recalcStats(p); p.hp=p.maxHp; p.stamina=p.maxStamina;
+  return p;
+}
+function loadPlayer(){
+  try{
+    const raw = localStorage.getItem(SAVE_KEY);
+    if(!raw) return null;
+    const data = JSON.parse(raw);
+    const p = defaultPlayer();
+    Object.assign(p, data);
+    p.points = data.points || {hp:0,atk:0,def:0,sta:0};
+    recalcStats(p);
+    return p;
+  }catch(e){ return null; }
+}
+function savePlayer(p){
+  try{
+    localStorage.setItem(SAVE_KEY, JSON.stringify(p));
+  }catch(e){ /* ignore */ }
+}
+
+/* ============================== game state ============================== */
+const G = {
+  player: loadPlayer() || defaultPlayer(),
+  floorNum: 1,
+  dungeon: null,
+  mode: 'explore', // explore | combat | shop | inventory | crafting | character | dead
+  combatEnemy: null,
+  combatLog: [],
+  statusLine: 'Explore the darkness. You can only see what is nearby.',
+  ui: { compareIndex:null, shopIndex:0, invIndex:0, craftIndex:0 },
+};
+G.dungeon = buildFloor(G.floorNum, G.player.level);
+G.player.pos = G.dungeon.start;
+if(G.player.floorsCleared===0 && G.player.inventory.length===0){
+  G.player.inventory.push(mkItem('potion','Health Potion','potion',{heal:35,price:0}));
+}
+
+function setStatus(s){ G.statusLine = s; }
+function saveGame(){ savePlayer(G.player); }
+
+/* ============================== movement / interact ============================== */
+function visibleCells(){
+  const [px,py]=G.player.pos; const out=new Set();
+  for(let dx=-VISION;dx<=VISION;dx++) for(let dy=-VISION;dy<=VISION;dy++){
+    if(Math.max(Math.abs(dx),Math.abs(dy))<=VISION) out.add(keyOf(px+dx,py+dy));
+  }
+  return out;
+}
+function updateVisited(){ const vis=visibleCells(); for(const k of vis){ if(G.dungeon.tiles.has(k)) G.dungeon.visited.add(k); } }
+function enemyAt(x,y){ return G.dungeon.enemies.find(e=>e.alive && e.pos[0]===x && e.pos[1]===y) || null; }
+function chestAt(x,y){ const k=keyOf(x,y); return G.dungeon.chests.has(k) && G.dungeon.chests.get(k)===false; }
+
+function tryMove(dx,dy){
+  if(G.mode!=='explore') return;
+  const [px,py]=G.player.pos; const tx=px+dx, ty=py+dy; const k=keyOf(tx,ty);
+  if(!G.dungeon.tiles.has(k)){ setStatus('You bump into solid darkness.'); return; }
+  const enemy = enemyAt(tx,ty);
+  if(enemy){ startCombat(enemy); return; }
+  G.player.pos=[tx,ty];
+  const kind = G.dungeon.tiles.get(k);
+  if(chestAt(tx,ty)) setStatus('A chest! Press E to open it.');
+  else if(kind==='shop') setStatus('Dungeon entrance. Press E for the shop.');
+  else if(kind==='exit'){
+    const rem = enemiesRemaining(G.dungeon);
+    setStatus(rem>0 ? `Exit sealed. ${rem} enemies remain.` : 'The way down is open. Press E to descend.');
+  } else setStatus('The path continues into the dark...');
+}
+
+function interact(){
+  const [px,py]=G.player.pos;
+  if(chestAt(px,py)){ openChest(); return; }
+  if(px===G.dungeon.start[0] && py===G.dungeon.start[1]){ openShop(); return; }
+  if(px===G.dungeon.exitPos[0] && py===G.dungeon.exitPos[1]){
+    if(enemiesRemaining(G.dungeon)===0) completeFloor();
+    else setStatus(`Exit sealed. ${enemiesRemaining(G.dungeon)} enemies remain.`);
+    return;
+  }
+  setStatus('Nothing to interact with here.');
+}
+
+/* ============================== combat ============================== */
+function startCombat(enemy){
+  G.mode='combat'; G.combatEnemy=enemy;
+  G.player.stamina = G.player.maxStamina;
+  G.combatLog = [`A ${enemy.name} (Lv ${enemy.level}) blocks your path!`];
+  openModal();
+}
+function trimLog(){ if(G.combatLog.length>6) G.combatLog=G.combatLog.slice(-6); }
+
+function enemyStrikesPlayer(){
+  const e=G.combatEnemy;
+  const raw = calcDamage(e.atk);
+  const dmg = applyDefense(raw, totalDefFor(G.player));
+  G.player.hp -= dmg;
+  G.combatLog.push(`${e.name} hits you for ${dmg}.`);
+  spawnFloatFromAnchor('anchorPlayerHp', `-${dmg}`, COLORS.red);
+  flashScreen(COLORS.red, 0.18);
+  return dmg;
+}
+
+function checkDeath(){
+  if(G.player.hp<=0){ G.player.hp=0; G.mode='dead'; G.combatEnemy=null; }
+}
+
+function combatAttack(style){
+  if(!G.combatEnemy || G.mode!=='combat') return;
+  const e=G.combatEnemy;
+  const cost=ATTACK_STAMINA_COST[style];
+  if(G.player.stamina<cost){
+    G.combatLog.push(`Too winded for that (${G.player.stamina}/${cost} STA). Try GUARD!`); trimLog(); renderModal(); return;
+  }
+  G.player.stamina -= cost;
+  const atk = totalAtkFor(G.player);
+  let dmg;
+  if(style===1){ dmg=calcDamage(atk); G.combatLog.push(`Strike hits for ${dmg}. (-${cost} STA)`); }
+  else if(style===2){ dmg=calcDamage(atk*1.5); G.combatLog.push(`Heavy blow hits for ${dmg}. (-${cost} STA)`); }
+  else { const d1=calcDamage(atk*0.75), d2=calcDamage(atk*0.75); dmg=d1+d2; G.combatLog.push(`Flurry hits for ${d1}+${d2}=${dmg}. (-${cost} STA)`); }
+  e.hp -= dmg;
+  spawnFloatFromAnchor('anchorEnemyHp', `-${dmg}`, COLORS.gold);
+
+  if(e.hp<=0){
+    const xp = e.level*12 + G.floorNum*5;
+    const gold = randInt(8,18) + G.floorNum*2;
+    G.player.xp += xp; G.player.gold += gold; e.alive=false;
+    G.combatLog.push(`Defeated! +${xp} XP, +${gold} gold.`);
+    const leveled = applyLevelUp(G.player);
+    for(const m of leveled) G.combatLog.push(m);
+    const drop = ENEMY_DROPS[e.name];
+    if(drop && Math.random()<drop[2]){
+      const [matId,matName]=drop;
+      G.player.materials[matId]=(G.player.materials[matId]||0)+1;
+      G.combatLog.push(`${e.name} dropped a ${matName}!`);
+    }
+    if(Math.random()<0.22){
+      G.player.inventory.push(mkItem('potion','Health Potion','potion',{heal:35,price:0}));
+      G.combatLog.push('Found a Health Potion!');
+    }
+    let reinforcement=null;
+    if(Math.random()<ENEMY_REINFORCEMENT_CHANCE && G.dungeon.enemies.length<MAX_FLOOR_ENEMIES){
+      const spot=findSpawnNear(e.pos);
+      if(spot){ reinforcement=spawnEnemy(G.player.level, spot, G.floorNum); G.dungeon.enemies.push(reinforcement); G.combatLog.push(`A ${reinforcement.name} slips in to take its place!`); }
+    }
+    G.mode='explore'; G.combatEnemy=null;
+    setStatus(reinforcement ? `Victory! But a ${reinforcement.name} appears nearby...` : 'Victory. The path ahead is still hidden.');
+    if(leveled.length) flashScreen(COLORS.gold,0.4);
+    saveGame(); closeModal(); return;
+  }
+
+  enemyStrikesPlayer();
+  G.player.stamina = Math.min(G.player.maxStamina, G.player.stamina+PASSIVE_STAMINA_REGEN);
+  trimLog();
+  checkDeath();
+  renderModal(); renderSidebar();
+}
+
+function combatGuard(){
+  if(!G.combatEnemy || G.mode!=='combat') return;
+  const e=G.combatEnemy;
+  G.player.stamina = Math.min(G.player.maxStamina, G.player.stamina+GUARD_STAMINA_REGEN);
+  G.combatLog.push(`You brace and catch your breath. (+${GUARD_STAMINA_REGEN} STA)`);
+  const raw = applyDefense(calcDamage(e.atk), totalDefFor(G.player));
+  const dmg = Math.max(1, Math.ceil(raw*GUARD_DAMAGE_REDUCTION));
+  G.player.hp -= dmg;
+  G.combatLog.push(`You guard! ${e.name} only lands ${dmg}.`);
+  spawnFloatFromAnchor('anchorPlayerHp', `-${dmg}`, '#c8c8d2');
+  flashScreen(COLORS.red,0.12);
+  trimLog(); checkDeath();
+  renderModal(); renderSidebar();
+}
+
+function combatFlee(){
+  if(!G.combatEnemy || G.mode!=='combat') return;
+  if(G.player.stamina<FLEE_STAMINA_COST){
+    G.combatLog.push(`Too winded to flee (${G.player.stamina}/${FLEE_STAMINA_COST} STA). Try GUARD!`); trimLog(); renderModal(); return;
+  }
+  G.player.stamina -= FLEE_STAMINA_COST;
+  if(Math.random()<FLEE_SUCCESS_CHANCE){
+    G.combatLog.push('You break away and flee!');
+    G.mode='explore'; G.combatEnemy=null; setStatus('You escaped the fight.');
+    flashScreen(COLORS.cyan,0.2); saveGame(); closeModal(); return;
+  }
+  enemyStrikesPlayer();
+  G.combatLog.unshift(); // no-op keeps order
+  G.combatLog.splice(G.combatLog.length-1,0); // no-op
+  G.combatLog.push(`Failed to break away!`);
+  trimLog(); checkDeath();
+  renderModal(); renderSidebar();
+}
+
+function findSpawnNear(origin){
+  const occupied = new Set(G.dungeon.enemies.filter(e=>e.alive).map(e=>keyOf(e.pos[0],e.pos[1])));
+  for(let radius=0;radius<4;radius++){
+    const candidates=[];
+    for(let dx=-radius;dx<=radius;dx++) for(let dy=-radius;dy<=radius;dy++){
+      if(Math.max(Math.abs(dx),Math.abs(dy))!==radius) continue;
+      const pos=[origin[0]+dx, origin[1]+dy]; const k=keyOf(pos[0],pos[1]);
+      if((pos[0]===G.player.pos[0]&&pos[1]===G.player.pos[1]) || occupied.has(k) || G.dungeon.chests.has(k)) continue;
+      if(G.dungeon.tiles.get(k)==='path') candidates.push(pos);
+    }
+    if(candidates.length) return choice(candidates);
+  }
+  return null;
+}
+
+function completeFloor(){
+  const bonusXp = 40+G.floorNum*25, bonusGold = 25+G.floorNum*10;
+  G.player.xp += bonusXp; G.player.gold += bonusGold; G.player.floorsCleared += 1;
+  const msgs = applyLevelUp(G.player);
+  G.floorNum += 1;
+  G.dungeon = buildFloor(G.floorNum, G.player.level);
+  G.player.pos = G.dungeon.start;
+  setStatus(`Floor cleared! +${bonusXp} XP, +${bonusGold} gold. Descending to floor ${G.floorNum}...` + (msgs.length? ' '+msgs[msgs.length-1] : ''));
+  flashScreen(msgs.length?COLORS.gold:COLORS.green, msgs.length?0.4:0.25);
+  saveGame();
+}
+
+/* ============================== shop / inventory / crafting / chest ============================== */
+function openShop(){
+  if(G.player.pos[0]!==G.dungeon.start[0] || G.player.pos[1]!==G.dungeon.start[1]){ setStatus('The shop is only at the dungeon entrance.'); return; }
+  G.mode='shop'; G.ui.shopIndex=0; openModal();
+}
+function buyItem(index){
+  const item = SHOP_CATALOG[index]; if(!item) return;
+  if(G.player.gold<item.price){ setStatus('Not enough gold.'); renderModal(); return; }
+  G.player.gold -= item.price;
+  const bought = Object.assign({}, item);
+  if(bought.kind==='weapon'){ G.player.weapon=bought; setStatus(`Bought and equipped ${bought.name}.`); }
+  else if(bought.kind==='armor'){
+    const oldRatio = G.player.hp/Math.max(1,G.player.maxHp);
+    G.player.armor=bought; recalcStats(G.player); G.player.hp=Math.max(1, Math.round(G.player.maxHp*oldRatio));
+    setStatus(`Bought and equipped ${bought.name}.`);
+  } else { G.player.inventory.push(bought); setStatus(`Bought ${bought.name}.`); }
+  saveGame(); renderModal(); renderSidebar();
+}
+
+function useInventoryItem(index){
+  const item = G.player.inventory[index]; if(!item) return;
+  if(item.kind==='potion'){
+    const healed = Math.min(item.heal, G.player.maxHp-G.player.hp);
+    if(healed<=0){ setStatus('HP already full.'); renderModal(); return; }
+    G.player.hp += healed; G.player.inventory.splice(index,1);
+    setStatus(`Used ${item.name}, healed ${healed} HP.`); flashScreen(COLORS.green,0.2);
+    if(G.mode==='combat') spawnFloatFromAnchor('anchorPlayerHp', `+${healed}`, COLORS.green);
+  } else if(item.kind==='weapon'){
+    G.player.weapon=item; G.player.inventory.splice(index,1); setStatus(`Equipped ${item.name}.`);
+  } else if(item.kind==='armor'){
+    const oldRatio = G.player.hp/Math.max(1,G.player.maxHp);
+    G.player.armor=item; G.player.inventory.splice(index,1);
+    recalcStats(G.player); G.player.hp=Math.max(1, Math.round(G.player.maxHp*oldRatio));
+    setStatus(`Equipped ${item.name}.`);
+  }
+  G.ui.invIndex = Math.max(0, Math.min(G.ui.invIndex, G.player.inventory.length-1));
+  G.ui.compareIndex = null;
+  saveGame(); renderModal(); renderSidebar();
+}
+
+function canCraft(recipe){
+  if(G.player.gold<recipe.goldCost) return false;
+  for(const [mid,n] of Object.entries(recipe.requires)) if((G.player.materials[mid]||0)<n) return false;
+  return true;
+}
+function craftItem(index){
+  const recipe=RECIPES[index]; if(!recipe) return;
+  if(!canCraft(recipe)){ setStatus(`Missing materials or gold for ${recipe.name}.`); renderModal(); return; }
+  G.player.gold -= recipe.goldCost;
+  for(const [mid,n] of Object.entries(recipe.requires)){ G.player.materials[mid]-=n; if(G.player.materials[mid]<=0) delete G.player.materials[mid]; }
+  const crafted = Object.assign({}, recipe.result);
+  if(crafted.kind==='weapon'){ G.player.weapon=crafted; setStatus(`Crafted and equipped ${crafted.name}!`); }
+  else if(crafted.kind==='armor'){
+    const oldRatio=G.player.hp/Math.max(1,G.player.maxHp);
+    G.player.armor=crafted; recalcStats(G.player); G.player.hp=Math.max(1, Math.round(G.player.maxHp*oldRatio));
+    setStatus(`Crafted and equipped ${crafted.name}!`);
+  } else { G.player.inventory.push(crafted); setStatus(`Crafted ${crafted.name}!`); }
+  flashScreen(COLORS.purple,0.25); saveGame(); renderModal(); renderSidebar();
+}
+
+function openChest(){
+  const [px,py]=G.player.pos; const k=keyOf(px,py);
+  if(!chestAt(px,py)) return;
+  G.dungeon.chests.set(k,true);
+  const roll=Math.random();
+  if(roll<0.40){ const amt=randInt(20,50)+G.floorNum*5; G.player.gold+=amt; setStatus(`The chest holds ${amt} gold!`); }
+  else if(roll<0.65){ const it=choice([mkItem('potion','Health Potion','potion',{heal:35,price:0}), mkItem('gpotion','Greater Potion','potion',{heal:70,price:0})]); G.player.inventory.push(it); setStatus(`The chest holds a ${it.name}!`); }
+  else if(roll<0.90){ const entries=Object.values(ENEMY_DROPS); const [mid,mname]=choice(entries); const qty=randInt(1,2); G.player.materials[mid]=(G.player.materials[mid]||0)+qty; setStatus(`The chest holds ${qty}x ${mname}!`); }
+  else {
+    const found=choice(CHEST_ARMOR); const armor=Object.assign({},found);
+    const oldRatio=G.player.hp/Math.max(1,G.player.maxHp);
+    G.player.armor=armor; recalcStats(G.player); G.player.hp=Math.max(1, Math.round(G.player.maxHp*oldRatio));
+    setStatus(`The chest holds ${armor.name}! Equipped.`);
+  }
+  flashScreen(COLORS.gold,0.3); saveGame(); renderSidebar();
+}
+
+function spendPoint(stat){
+  if(G.player.unspentPoints<=0) return;
+  G.player.unspentPoints -= 1;
+  G.player.points[stat] += 1;
+  const {hpDelta, staDelta} = recalcStats(G.player);
+  if(stat==='hp') G.player.hp = Math.min(G.player.maxHp, G.player.hp + hpDelta);
+  if(stat==='sta') G.player.stamina = Math.min(G.player.maxStamina, G.player.stamina + staDelta);
+  saveGame(); renderModal(); renderSidebar();
+}
+
+/* ============================== modal system ============================== */
+const modalRoot = document.getElementById('modalRoot');
+const modalBody = document.getElementById('modalBody');
+const backdrop = document.getElementById('backdrop');
+
+function openModal(){ modalRoot.classList.add('open'); renderModal(); }
+function closeModal(){
+  modalRoot.classList.remove('open');
+  G.mode = G.combatEnemy ? 'combat' : 'explore';
+  G.ui.compareIndex = null;
+}
+backdrop.addEventListener('click', ()=>{ if(G.mode!=='combat' && G.mode!=='dead') closeModal(); });
+
+function esc(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+function statLine(kind, item){
+  if(kind==='potion') return `heals ${item.heal} HP`;
+  if(kind==='weapon') return `+${item.atkBonus.toFixed(1).replace(/\.0$/,'')} ATK`;
+  return `+${item.defBonus} DEF, +${item.hpBonus} HP`;
+}
+const KIND_COLOR = {potion:COLORS.green, weapon:COLORS.red, armor:COLORS.blue};
+
+function renderCompareBlock(item){
+  const equipped = item.kind==='weapon' ? G.player.weapon : G.player.armor;
+  const rows = [];
+  if(item.kind==='weapon'){
+    rows.push(['ATK Bonus', equipped?equipped.atkBonus:0, item.atkBonus]);
+  } else {
+    rows.push(['DEF Bonus', equipped?equipped.defBonus:0, item.defBonus]);
+    rows.push(['HP Bonus', equipped?equipped.hpBonus:0, item.hpBonus]);
+  }
+  function col(title,it,isNew){
+    let body = `<div class="cname">${it?esc(it.name):'— Nothing equipped —'}</div>`;
+    for(const [label, eqVal, newVal] of rows){
+      const val = isNew ? newVal : eqVal;
+      let cls='';
+      if(isNew){ if(newVal>eqVal) cls='better'; else if(newVal<eqVal) cls='worse'; }
+      body += `<div class="compare-stat ${cls}"><span>${label}</span><span>${val>0&&isNew&&newVal!==eqVal?(newVal>eqVal?'+':''):''}${val}</span></div>`;
+    }
+    return `<div class="compare-col"><h4>${title}</h4>${body}</div>`;
+  }
+  return `<div class="compare-wrap"><div class="compare-cols">${col('EQUIPPED',equipped,false)}${col('THIS ITEM',item,true)}</div></div>`;
+}
+
+function renderModal(){
+  if(G.mode==='shop') return renderShopModal();
+  if(G.mode==='inventory') return renderInventoryModal();
+  if(G.mode==='crafting') return renderCraftModal();
+  if(G.mode==='combat') return renderCombatModal();
+  if(G.mode==='dead') return renderDeadModal();
+  if(G.mode==='character') return renderCharacterModal();
+}
+
+function renderShopModal(){
+  let rows='';
+  SHOP_CATALOG.forEach((item,i)=>{
+    const afford = G.player.gold>=item.price;
+    rows += `<div class="row"><div class="r-left"><div class="dot" style="background:${KIND_COLOR[item.kind]}"></div><div><div class="r-name">${esc(item.name)}</div><div class="r-detail">${statLine(item.kind,item)}</div></div></div>
+    <div class="r-actions"><button class="btn gold small" ${afford?'':'disabled'} onclick="buyItem(${i})">${item.price}g</button></div></div>`;
+  });
+  modalBody.innerHTML = `<h2 style="color:${COLORS.gold}">SHOP</h2><div class="gold-line">Your gold: ${G.player.gold}</div>${rows}<div class="hint">Click a price to buy • Esc to close</div>`;
+}
+
+function renderInventoryModal(){
+  const p=G.player;
+  const wepAtk = totalAtkFor(p), wepDmg = calcDamage(wepAtk);
+  const armDef = totalDefFor(p);
+  let equipHtml = `<div class="compare-cols" style="margin-bottom:16px;">
+    <div class="compare-col"><h4>WEAPON</h4><div class="cname">${p.weapon?esc(p.weapon.name):'Fists'}</div>
+      <div class="compare-stat"><span>Total ATK</span><span>${wepAtk.toFixed(1)}</span></div>
+      <div class="compare-stat"><span>Dmg / hit</span><span>${wepDmg}</span></div></div>
+    <div class="compare-col"><h4>ARMOR</h4><div class="cname">${p.armor?esc(p.armor.name):'None'}</div>
+      <div class="compare-stat"><span>Total DEF</span><span>${armDef}</span></div>
+      <div class="compare-stat"><span>Max HP</span><span>${p.maxHp}</span></div></div>
+  </div>`;
+
+  let rows='';
+  if(p.inventory.length===0){ rows='<div style="color:var(--text-dim);padding:6px 2px;">Empty.</div>'; }
+  else p.inventory.forEach((item,i)=>{
+    const action = item.kind==='potion' ? 'Use' : 'Equip';
+    rows += `<div class="row"><div class="r-left"><div class="dot" style="background:${KIND_COLOR[item.kind]}"></div><div><div class="r-name">${esc(item.name)}</div><div class="r-detail">${statLine(item.kind,item)}</div></div></div>
+    <div class="r-actions">${item.kind!=='potion'?`<button class="btn purple small" onclick="toggleCompare(${i})">Compare</button>`:''}<button class="btn cyan small" onclick="useInventoryItem(${i})">${action}</button></div></div>`;
+    if(G.ui.compareIndex===i) rows += renderCompareBlock(item);
+  });
+
+  let matHtml='';
+  const matEntries = Object.entries(p.materials);
+  if(matEntries.length){
+    matHtml = `<div class="divider"></div><div style="font-size:11px;letter-spacing:1px;color:var(--text-faint);font-weight:700;margin-bottom:6px;">MATERIALS</div><div class="mat-wrap">`;
+    matEntries.sort().forEach(([mid,count])=>{ matHtml += `<div class="mat-pill">${esc(MATERIAL_NAMES[mid]||mid)} x${count}</div>`; });
+    matHtml += `</div>`;
+  }
+
+  modalBody.innerHTML = `<h2 style="color:${COLORS.purple}">INVENTORY</h2>${equipHtml}${rows}${matHtml}<div class="hint">Compare shows equipped vs. item • Esc to close</div>`;
+}
+function toggleCompare(i){ G.ui.compareIndex = (G.ui.compareIndex===i) ? null : i; renderModal(); }
+
+function renderCraftModal(){
+  let rows='';
+  RECIPES.forEach((recipe,i)=>{
+    const ready = canCraft(recipe);
+    let matsHtml='';
+    for(const [mid,need] of Object.entries(recipe.requires)){
+      const have = G.player.materials[mid]||0;
+      const ok = have>=need;
+      matsHtml += `<span style="color:${ok?COLORS.green:COLORS.red};margin-right:10px;">${esc(MATERIAL_NAMES[mid]||mid)} ${have}/${need}</span>`;
+    }
+    rows += `<div class="row" style="flex-direction:column;align-items:stretch;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div><div class="r-name">${esc(recipe.name)}</div><div class="r-detail" style="color:${ready?COLORS.green:'var(--text-faint)'}">${ready?'Ready':'Locked'}${recipe.goldCost?` (${recipe.goldCost}g)`:''}</div></div>
+        <button class="btn green small" ${ready?'':'disabled'} onclick="craftItem(${i})">Craft</button>
+      </div>
+      <div style="margin-top:6px;font-family:var(--font-mono);font-size:12px;">${matsHtml}</div>
+    </div>`;
+  });
+  modalBody.innerHTML = `<h2 style="color:${COLORS.green}">CRAFTING BENCH</h2><div class="gold-line">Your gold: ${G.player.gold}</div>${rows}<div class="hint">Esc to close</div>`;
+}
+
+function renderCombatModal(){
+  const e=G.combatEnemy, p=G.player;
+  if(!e) return;
+  const eRatio = Math.max(0,e.hp)/Math.max(1,e.maxHp);
+  const pRatio = p.hp/Math.max(1,p.maxHp);
+  const staRatio = p.stamina/Math.max(1,p.maxStamina);
+  let logHtml=''; for(const line of G.combatLog.slice(-6).reverse()) logHtml += `<div>${esc(line)}</div>`;
+
+  modalBody.innerHTML = `
+  <h2 style="color:${COLORS.red}">COMBAT</h2>
+  <div class="combat-name">${esc(e.name)}  Lv ${e.level}</div>
+  <div class="combat-hpwrap" id="anchorEnemyHp">
+    <div class="stat-label"><span>Enemy HP</span><span>${Math.max(0,e.hp)}/${e.maxHp}</span></div>
+    <div class="bar hp"><div class="bar-fill" style="width:${eRatio*100}%;background:${eRatio<0.25?lerpColor(COLORS.gold,COLORS.red,0.5):''}"></div></div>
+  </div>
+  <div class="combat-log">${logHtml}</div>
+  <div class="combat-hpwrap" id="anchorPlayerHp">
+    <div class="stat-label"><span>Your HP</span><span>${p.hp}/${p.maxHp}</span></div>
+    <div class="bar hp"><div class="bar-fill" style="width:${pRatio*100}%"></div></div>
+  </div>
+  <div class="stat-block">
+    <div class="stat-label"><span>Stamina</span><span>${p.stamina}/${p.maxStamina}</span></div>
+    <div class="bar sta"><div class="bar-fill" style="width:${staRatio*100}%"></div></div>
+  </div>
+  <div class="combat-btn-row">
+    <button class="btn red-outline" ${p.stamina>=ATTACK_STAMINA_COST[1]?'':'disabled'} onclick="combatAttack(1)">Strike (-${ATTACK_STAMINA_COST[1]})</button>
+    <button class="btn red-outline" ${p.stamina>=ATTACK_STAMINA_COST[2]?'':'disabled'} onclick="combatAttack(2)">Heavy Blow (-${ATTACK_STAMINA_COST[2]})</button>
+    <button class="btn red-outline" ${p.stamina>=ATTACK_STAMINA_COST[3]?'':'disabled'} onclick="combatAttack(3)">Flurry (-${ATTACK_STAMINA_COST[3]})</button>
+  </div>
+  <div class="combat-btn-row">
+    <button class="btn cyan" onclick="combatGuard()">Guard (+${GUARD_STAMINA_REGEN} STA)</button>
+    <button class="btn gray" ${p.stamina>=FLEE_STAMINA_COST?'':'disabled'} onclick="combatFlee()">Flee (${Math.round(FLEE_SUCCESS_CHANCE*100)}% chance)</button>
+  </div>
+  <div class="hint">1/2/3 Attack • 4/B Guard • 5/F Flee</div>`;
+}
+
+function renderDeadModal(){
+  modalBody.innerHTML = `<h2 style="color:${COLORS.red}">YOU DIED</h2>
+  <div class="dead-msg">The dungeon claims another adventurer.</div>
+  <button class="btn red-outline" style="border-color:${COLORS.red};color:${COLORS.red};padding:12px 26px;font-size:14px;" onclick="retryAfterDeath()">Retry (R)</button>`;
+}
+function retryAfterDeath(){
+  G.player.hp = G.player.maxHp; G.player.pos = G.dungeon.start; G.mode='explore';
+  setStatus('You wake at the entrance, ready again.'); saveGame(); closeModal();
+}
+
+function renderCharacterModal(){
+  const p=G.player;
+  const rows = [
+    ['atk','Attack', `Total ATK: ${totalAtkFor(p).toFixed(1)} (dmg/hit ≈ ${calcDamage(totalAtkFor(p))})`, '+1.8 ATK per point'],
+    ['def','Defense', `Total DEF: ${totalDefFor(p)} (reduces incoming damage)`, '+3 DEF per point'],
+    ['hp','Vitality', `Max HP: ${p.maxHp}`, '+12 Max HP per point'],
+    ['sta','Endurance', `Max Stamina: ${p.maxStamina}`, '+6 Max Stamina per point'],
+  ];
+  let rowsHtml='';
+  for(const [stat,name,val,desc] of rows){
+    rowsHtml += `<div class="stat-row"><div class="sr-left"><div class="sr-name">${name}</div><div class="sr-desc">${val} · ${desc}</div></div>
+    <button class="btn gold small" ${p.unspentPoints>0?'':'disabled'} onclick="spendPoint('${stat}')">+1</button></div>`;
+  }
+  modalBody.innerHTML = `<h2 style="color:${COLORS.gold}">CHARACTER</h2>
+  <div class="points-banner"><span>Unspent stat points</span><b>${p.unspentPoints}</b></div>
+  ${rowsHtml}
+  <div class="hint">Earn points by leveling up • Esc to close</div>`;
+}
+
+/* character sidebar button */
+document.getElementById('charBtn').addEventListener('click', ()=>{ G.mode='character'; openModal(); });
+
+/* ============================== floating text / flash ============================== */
+function spawnFloatFromAnchor(anchorId, text, color){
+  const anchor = document.getElementById(anchorId);
+  if(!anchor) return;
+  const rect = anchor.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className='float-text';
+  el.style.left = (rect.left+rect.width/2)+'px';
+  el.style.top = (rect.top-6)+'px';
+  el.style.color = color;
+  el.textContent = text;
+  document.getElementById('floatLayer').appendChild(el);
+  setTimeout(()=>el.remove(), 950);
+}
+function flashScreen(color, duration){
+  const el = document.getElementById('flashOverlay');
+  el.style.transition='none'; el.style.background=color; el.style.opacity='0.42';
+  requestAnimationFrame(()=>{ el.style.transition=`opacity ${duration}s ease-out`; el.style.opacity='0'; });
+}
+
+/* ============================== sidebar rendering ============================== */
+function renderSidebar(){
+  const p=G.player;
+  document.getElementById('floorNum').textContent = `Floor ${G.floorNum}`;
+  document.getElementById('levelNum').textContent = `Level ${p.level}`;
+  document.getElementById('hpText').textContent = `${p.hp}/${p.maxHp}`;
+  document.getElementById('hpFill').style.width = (100*clamp01(p.hp/Math.max(1,p.maxHp)))+'%';
+  document.getElementById('staText').textContent = `${p.stamina}/${p.maxStamina}`;
+  document.getElementById('staFill').style.width = (100*clamp01(p.stamina/Math.max(1,p.maxStamina)))+'%';
+  document.getElementById('xpText').textContent = `${p.xp}/${xpToNext(p.level)}`;
+  document.getElementById('xpFill').style.width = (100*clamp01(p.xp/Math.max(1,xpToNext(p.level))))+'%';
+  document.getElementById('goldText').textContent = `${p.gold} Gold`;
+
+  const badge=document.getElementById('charBadge'), btn=document.getElementById('charBtn');
+  if(p.unspentPoints>0){ badge.style.display='inline-block'; badge.textContent='+'+p.unspentPoints; btn.classList.add('has-points'); }
+  else { badge.style.display='none'; btn.classList.remove('has-points'); }
+
+  document.getElementById('wepName').textContent = p.weapon?p.weapon.name:'Fists';
+  document.getElementById('wepAtk').textContent = totalAtkFor(p).toFixed(1);
+  document.getElementById('wepDmg').textContent = calcDamage(totalAtkFor(p));
+  document.getElementById('armName').textContent = p.armor?p.armor.name:'None';
+  document.getElementById('armDef').textContent = totalDefFor(p);
+  document.getElementById('armHp').textContent = p.maxHp;
+
+  const rem = enemiesRemaining(G.dungeon);
+  const ec = document.getElementById('enemyCount');
+  ec.textContent = `Enemies left: ${rem}`;
+  ec.style.color = rem>0 ? COLORS.red : COLORS.green;
+
+  const chestsLeft = [...G.dungeon.chests.values()].filter(v=>!v).length;
+  document.getElementById('chestHint').textContent = chestsLeft ? `Unopened chests nearby: ${chestsLeft}` : '';
+
+  document.getElementById('statusMsg').textContent = G.statusLine;
+  document.getElementById('floorLabel').textContent = `FLOOR ${G.floorNum}`;
+}
+
+/* ============================== canvas map rendering ============================== */
+const canvas = document.getElementById('mapCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas(){
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(rect.width*dpr);
+  canvas.height = Math.round(rect.height*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener('resize', resizeCanvas);
+new ResizeObserver(resizeCanvas).observe(canvas);
+
+const dust = Array.from({length:34}, ()=>({
+  bx:Math.random(), by:Math.random(), speed:8+Math.random()*12, radius:1+Math.random()*1.6, shade:16+Math.floor(Math.random()*26),
+}));
+
+function gridGeometry(){
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  let cols = Math.max(7, Math.floor((w-24)/TILE)); if(cols%2===0) cols -= 1;
+  let rows = Math.max(7, Math.floor((h-24)/TILE)); if(rows%2===0) rows -= 1;
+  const padX = (w - cols*TILE)/2;
+  const padY = (h - rows*TILE)/2;
+  return {cols,rows,padX,padY,w,h};
+}
+
+function drawRoundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+function glowCircle(cx,cy,r,color,strength){
+  const grad = ctx.createRadialGradient(cx,cy,0,cx,cy,r*2.4);
+  const [cr,cg,cb]=hexToRgb(color);
+  grad.addColorStop(0, `rgba(${cr},${cg},${cb},${0.5*strength})`);
+  grad.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+  ctx.fillStyle=grad;
+  ctx.beginPath(); ctx.arc(cx,cy,r*2.4,0,Math.PI*2); ctx.fill();
+}
+function shadowEllipse(cx,cy,w,h,alpha){
+  ctx.save(); ctx.globalAlpha=alpha;
+  ctx.fillStyle='#000';
+  ctx.beginPath(); ctx.ellipse(cx,cy+h*0.6,w/2,h/2,0,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+function drawPlayerIcon(cx,cy,t){
+  const r = TILE*0.30 + Math.sin(t*5)*1.4;
+  shadowEllipse(cx,cy,TILE*0.5,TILE*0.22,0.35);
+  glowCircle(cx,cy,r,COLORS.playerColor,0.9);
+  ctx.fillStyle=COLORS.playerColor; ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle=lighten(COLORS.playerColor,60); ctx.lineWidth=2; ctx.stroke();
+}
+function drawEnemyIcon(cx,cy,enemy){
+  const rOut=TILE*0.32, rIn=TILE*0.15, spikes=7;
+  shadowEllipse(cx,cy,TILE*0.5,TILE*0.22,0.3);
+  glowCircle(cx,cy,rOut,COLORS.enemyColor,0.5);
+  ctx.beginPath();
+  for(let i=0;i<spikes*2;i++){
+    const ang = Math.PI*i/spikes - Math.PI/2;
+    const rad = i%2===0?rOut:rIn;
+    const x=cx+rad*Math.cos(ang), y=cy+rad*Math.sin(ang);
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.closePath();
+  ctx.fillStyle=COLORS.enemyColor; ctx.fill();
+  ctx.strokeStyle=darken(COLORS.enemyColor,70); ctx.lineWidth=2; ctx.stroke();
+  ctx.fillStyle='#f5f5fa';
+  ctx.beginPath(); ctx.arc(cx-rOut*0.34,cy-2,2.8,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx+rOut*0.34,cy-2,2.8,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#14141a';
+  ctx.beginPath(); ctx.arc(cx-rOut*0.34,cy-2,1.1,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx+rOut*0.34,cy-2,1.1,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = ENEMY_BADGE_COLOR[enemy.name]||COLORS.enemyColor;
+  ctx.beginPath(); ctx.arc(cx+rOut-3, cy-rOut+3, 4,0,Math.PI*2); ctx.fill();
+}
+function drawChestIcon(cx,cy,t){
+  const pulse=(Math.sin(t*4)+1)/2;
+  shadowEllipse(cx,cy,TILE*0.5,TILE*0.2,0.3);
+  glowCircle(cx,cy,TILE*0.3,COLORS.purple,0.5+0.3*pulse);
+  const w=TILE*0.5, h=TILE*0.36;
+  drawRoundRect(cx-w/2,cy-h/2,w,h,4); ctx.fillStyle='#6e4c28'; ctx.fill();
+  ctx.strokeStyle=COLORS.gold; ctx.lineWidth=2; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx-w/2,cy-2); ctx.lineTo(cx+w/2,cy-2); ctx.strokeStyle=COLORS.gold; ctx.stroke();
+  ctx.fillStyle='#fff'; ctx.font='bold 14px Inter'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('?', cx, cy+2);
+}
+function drawShopIcon(cx,cy,t){
+  const pulse=(Math.sin(t*3)+1)/2;
+  const r=TILE*0.28;
+  glowCircle(cx,cy,r,COLORS.gold,0.6+0.3*pulse);
+  ctx.fillStyle=COLORS.gold; ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle=darken(COLORS.gold,60); ctx.lineWidth=2; ctx.stroke();
+  ctx.fillStyle='#3c2d0a'; ctx.font='bold 15px Inter'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('$', cx, cy+1);
+}
+function drawExitIcon(cx,cy,open,t){
+  const color = open? COLORS.green : '#784646';
+  const pulse = open? (Math.sin(t*3)+1)/2 : 0;
+  glowCircle(cx,cy,TILE*0.28,color,0.4+0.3*pulse);
+  ctx.strokeStyle=color; ctx.lineWidth=3; ctx.lineCap='round';
+  for(const off of [-6,4]){
+    ctx.beginPath(); ctx.moveTo(cx-8,cy+off-4); ctx.lineTo(cx,cy+off+3); ctx.lineTo(cx+8,cy+off-4); ctx.stroke();
+  }
+  if(!open){
+    ctx.fillStyle='#281e1e'; ctx.beginPath(); ctx.arc(cx,cy-12,5,0,Math.PI*2); ctx.fill();
+    drawRoundRect(cx-5,cy-10,10,7,2); ctx.fill();
+  }
+}
+
+function drawMap(t){
+  resizeCanvasIfNeeded();
+  const {cols,rows,padX,padY,w,h} = gridGeometry();
+  ctx.clearRect(0,0,w,h);
+
+  const [px,py] = G.player.pos;
+  const lit = visibleCells();
+  const visited = G.dungeon.visited;
+  const pulse = (Math.sin(t*3.2)+1)/2;
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(padX,padY,cols*TILE,rows*TILE); ctx.clip();
+
+  for(let row=0; row<rows; row++){
+    for(let col=0; col<cols; col++){
+      const wx = px - Math.floor(cols/2) + col;
+      const wy = py - Math.floor(rows/2) + row;
+      const k = keyOf(wx,wy);
+      const sx = padX + col*TILE, sy = padY + row*TILE;
+      const isLit = lit.has(k) && G.dungeon.tiles.has(k);
+      const isVisited = visited.has(k);
+      if(!isLit && !isVisited) continue;
+      const kind = G.dungeon.tiles.get(k);
+      const checker = (wx+wy)%2===0;
+      let base;
+      if(isLit){
+        if(kind==='shop') base = lerpColor('#463a1e', COLORS.gold, 0.25+0.1*pulse);
+        else if(kind==='exit'){
+          const sealed = enemiesRemaining(G.dungeon)>0;
+          base = sealed ? '#302020' : lerpColor('#1e3c2a', COLORS.green, 0.2+0.15*pulse);
+        } else base = checker ? '#363c58' : '#303650';
+      } else {
+        if(kind==='shop') base = '#342e1e';
+        else if(kind==='exit') base = '#202c22';
+        else base = checker ? '#1c1e2c' : '#181a26';
+      }
+      drawRoundRect(sx+1,sy+1,TILE-2,TILE-2,6); ctx.fillStyle=base; ctx.fill();
+      if(!isLit) continue;
+      const cx=sx+TILE/2, cy=sy+TILE/2;
+      if(wx===px && wy===py){ drawPlayerIcon(cx,cy,t); continue; }
+      const enemy = enemyAt(wx,wy);
+      if(enemy){ drawEnemyIcon(cx,cy,enemy); continue; }
+      if(chestAt(wx,wy)){ drawChestIcon(cx,cy,t); continue; }
+      if(kind==='shop') drawShopIcon(cx,cy,t);
+      else if(kind==='exit') drawExitIcon(cx,cy, enemiesRemaining(G.dungeon)===0, t);
+    }
+  }
+
+  for(const d of dust){
+    const dx = padX + ((d.bx*cols*TILE + t*d.speed) % (cols*TILE));
+    const dy = padY + ((d.by*rows*TILE + t*d.speed*0.4) % (rows*TILE));
+    ctx.fillStyle = `rgba(${d.shade},${d.shade},${Math.min(255,d.shade+30)},0.6)`;
+    ctx.beginPath(); ctx.arc(dx,dy,d.radius,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+
+  // vignette
+  const vg = ctx.createRadialGradient(w/2,h/2, Math.min(w,h)*0.25, w/2,h/2, Math.max(w,h)*0.7);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,0.35)');
+  ctx.fillStyle=vg; ctx.fillRect(0,0,w,h);
+}
+
+let lastCanvasSize = '';
+function resizeCanvasIfNeeded(){
+  const sig = canvas.clientWidth+'x'+canvas.clientHeight;
+  if(sig!==lastCanvasSize){ lastCanvasSize=sig; resizeCanvas(); }
+}
+
+/* ============================== main loop ============================== */
+function frame(ts){
+  const t = ts/1000;
+  updateVisited();
+  drawMap(t);
+  renderSidebar();
+  requestAnimationFrame(frame);
+}
+resizeCanvas();
+requestAnimationFrame(frame);
+renderSidebar();
+
+/* ============================== input ============================== */
+const KEY_MAP = {
+  KeyW:'up', ArrowUp:'up', KeyS:'down', ArrowDown:'down', KeyA:'left', ArrowLeft:'left', KeyD:'right', ArrowRight:'right',
+  KeyE:'e', KeyI:'i', KeyC:'c', KeyR:'r', KeyB:'b', KeyF:'f',
+  Digit1:'1', Digit2:'2', Digit3:'3', Digit4:'4', Digit5:'5',
+  Enter:'enter', Space:'enter', Escape:'esc',
+};
+window.addEventListener('keydown', (e)=>{
+  const key = KEY_MAP[e.code];
+  if(!key) return;
+  if(['up','down','left','right','enter','esc',' '].includes(key)) e.preventDefault();
+  handleKey(key);
+});
+
+function handleKey(key){
+  if(G.mode==='dead'){ if(key==='r') retryAfterDeath(); return; }
+
+  if(G.mode==='combat'){
+    if(key==='1') combatAttack(1);
+    else if(key==='2') combatAttack(2);
+    else if(key==='3') combatAttack(3);
+    else if(key==='4'||key==='b') combatGuard();
+    else if(key==='5'||key==='f') combatFlee();
+    return;
+  }
+  if(G.mode==='shop'){
+    if(key==='esc'||key==='e') closeModal();
+    else if(/^[1-9]$/.test(key)){ const idx=+key-1; if(idx<SHOP_CATALOG.length) buyItem(idx); }
+    return;
+  }
+  if(G.mode==='inventory'){
+    if(key==='esc'||key==='i') closeModal();
+    else if(/^[1-9]$/.test(key)){ const idx=+key-1; if(idx<G.player.inventory.length) useInventoryItem(idx); }
+    return;
+  }
+  if(G.mode==='crafting'){
+    if(key==='esc'||key==='c') closeModal();
+    else if(/^[1-9]$/.test(key)){ const idx=+key-1; if(idx<RECIPES.length) craftItem(idx); }
+    return;
+  }
+  if(G.mode==='character'){ if(key==='esc') closeModal(); return; }
+
+  // explore mode
+  if(key==='up') tryMove(0,-1);
+  else if(key==='down') tryMove(0,1);
+  else if(key==='left') tryMove(-1,0);
+  else if(key==='right') tryMove(1,0);
+  else if(key==='e') interact();
+  else if(key==='i'){ G.mode='inventory'; G.ui.invIndex=0; openModal(); }
+  else if(key==='c'){ G.mode='crafting'; G.ui.craftIndex=0; openModal(); }
+}
+</script>
+</body>
+</html>
